@@ -61,7 +61,11 @@ func openAgent(ctx context.Context, cfg Config) (*AgentProc, error) {
 	for _, j := range cfg.Classpath {
 		cp += string(os.PathListSeparator) + j
 	}
-	cmd := exec.Command(java, "-cp", cp, "owl.agent.Main")
+	// JVM 选项（-Xmx 等）插在 -cp 之前；顺序无关紧要，但保持在类路径与主类前。
+	args := make([]string, 0, len(cfg.JvmOpts)+3)
+	args = append(args, cfg.JvmOpts...)
+	args = append(args, "-cp", cp, "owl.agent.Main")
+	cmd := exec.Command(java, args...)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err

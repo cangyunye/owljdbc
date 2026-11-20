@@ -12,6 +12,10 @@ type Config struct {
 	Classpath   []string `json:"classpath"`
 	JavaHome    string   `json:"javaHome,omitempty"`
 	AgentJar    string   `json:"agentJar"`
+	// JvmOpts 透传给 sidecar JVM 的额外选项（如 -Xmx256m），插在 -cp 之前。
+	// 内存受限的 Windows 上默认堆的 commit 量可能超过页面文件容量
+	// (os::commit_memory failed, errno=1455)，此时用它压低堆上限。
+	JvmOpts []string `json:"jvmOpts,omitempty"`
 }
 
 func EncodeDSN(cfg Config) string {
