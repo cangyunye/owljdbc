@@ -2,6 +2,7 @@
 jvm/owl-agent/out/
 jvm/owl-agent/out-test/
 jvm/owl-agent/owl-agent.jar
+jvm/owl-agent/owl-agent.jar.sha256
 
 # Downloaded JDBC driver / agent jars (see scripts/fetch-jars.sh)
 /*.jar
