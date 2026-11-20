@@ -19,6 +19,15 @@ import java.util.concurrent.Executors;
 public final class Main {
     static final Map<Integer, Session> SESSIONS = new ConcurrentHashMap<>();
 
+    static {
+        // The sidecar's stdout is a binary frame channel and its stderr is
+        // forwarded to the host terminal by the Go side; JDBC driver chatter
+        // (java.util.logging INFO like "Connect complete") would pollute the
+        // terminal, so keep only SEVERE and above.
+        java.util.logging.Logger root = java.util.logging.Logger.getLogger("");
+        root.setLevel(java.util.logging.Level.SEVERE);
+    }
+
     public static void main(String[] args) throws Exception {
         InputStream in = System.in;
         OutputStream out = System.out;
