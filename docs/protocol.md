@@ -102,7 +102,7 @@ JSON（UTF-8），字段：
 | DECIMAL | 0x04 | `[u32 len][UTF-8 文本]`（BigDecimal 的 `toPlainString()`） |
 | STRING | 0x05 | `[u32 len][UTF-8 文本]` |
 | BYTES | 0x06 | `[u32 len][原始字节]`（BLOB/二进制） |
-| DATETIME | 0x07 | `[i64 epochMillis][i16 tzMinutes]` |
+| DATETIME | 0x07 | `[i64 epochMillis][i16 tzMinutes][i32 nanos]` |
 | DATE | 0x08 | 同字符串格式 |
 | TIME | 0x09 | 同字符串格式 |
 
@@ -110,8 +110,14 @@ JSON（UTF-8），字段：
 
 - `DATE` 在 Java 侧按当日午夜转成 `DATETIME` 编码，Go 侧还原为 `time.Time`，
   保证与原生驱动导出的 CSV 逐字节一致。
+- `DATETIME` 为 **15 字节**：`epochMillis` 已含毫秒，`nanos` 为完整亚秒纳秒
+  （0..999,999,999）。Go 侧解码取 `nanos % 1_000_000` 的亚毫秒部分；
+  Java 侧用完整 `nanos` 调 `Timestamp.setNanos`（不能取模，否则会清零毫秒）。
 - `DATETIME` 的 `tzMinutes` 为本地时区偏移；Go 侧据此用 `time.FixedZone` 还原。
 - Java 侧 `Date`（sql.Date）走 DATETIME 编码；`Time` 走 TIME 文本编码。
+- Oracle 的 `TIMESTAMP` / `TIMESTAMP WITH (LOCAL) TIME ZONE` 在 Java 侧统一用
+  `getTimestamp` 取值，再按 DATETIME 编码；避免 `getObject` 返回
+  `oracle.sql.TIMESTAMP*` 后退化成 `String.valueOf`（对象地址）。
 
 ## 占位符改写
 

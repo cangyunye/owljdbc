@@ -88,9 +88,11 @@ public final class Protocol {
             case ValueCodec.DATETIME: {
                 long millis = bb.getLong();
                 short tzMin = bb.getShort();
-                int nanos = bb.getInt();          // 亚毫秒纳秒（Go 侧 encodeValue 追加）
+                int nanos = bb.getInt();          // 完整亚秒纳秒（Go x.Nanosecond() / Java Timestamp.getNanos()）
+                // setNanos 会覆盖 new Timestamp(millis) 的毫秒部分，必须传完整
+                // 亚秒纳秒；取 % 1_000_000 会把毫秒清零（.123456 -> .000456）。
                 Timestamp ts = new Timestamp(millis);
-                ts.setNanos(nanos % 1_000_000);
+                ts.setNanos(nanos);
                 // 墙钟语义：偏移随值携带，绑定用同一偏移渲染（DateTimeValue），
                 // 结果侧由 Go decodeValue 用偏移还原 wall clock。
                 return new DateTimeValue(ts, tzMin);

@@ -181,18 +181,36 @@ public final class Main {
     /** 类型感知取值：BLOB/二进制 → getBytes；CLOB/文本大对象/数值 → getString（保留驱动原始渲染）；其余 getObject。 */
     static Object columnValue(ResultSet rs, ResultSetMetaData md, int i, String family) throws Exception {
         int type = md.getColumnType(i);
+        // Oracle 的 TIMESTAMP WITH (LOCAL) TIME ZONE 在不同驱动/版本下可能报
+        // Types.TIMESTAMP_WITH_TIMEZONE 或 Oracle 私有 code；按类型名兜底。
+        // 这些列 getObject 返回 oracle.sql.TIMESTAMP/TIMESTAMPTZ/TIMESTAMPLTZ，
+        // ValueCodec 只认 java.sql.Timestamp，否则会退化为 String.valueOf（对象地址）。
+        if ("oracle".equals(family) && type != Types.DATE) {
+            String typeName = md.getColumnTypeName(i);
+            if (typeName != null && typeName.toUpperCase(java.util.Locale.ROOT).contains("TIMESTAMP")) {
+                return rs.getTimestamp(i);
+            }
+        }
         switch (type) {
             case Types.BINARY: case Types.VARBINARY: case Types.LONGVARBINARY:
             case Types.BLOB:
                 return rs.getBytes(i);
             case Types.CLOB: case Types.NCLOB: case Types.LONGVARCHAR: case Types.LONGNVARCHAR:
             case Types.NUMERIC: case Types.DECIMAL: case Types.FLOAT: case Types.DOUBLE: case Types.REAL:
-            case Types.DATE: case Types.TIME: case Types.TIMESTAMP:
+                if ("mysql".equals(family)) {
+                    return rs.getString(i);
+                }
+                return rs.getObject(i);
+            case Types.DATE: case Types.TIMESTAMP:
                 // 日期时间按 family 分治：仅 mysql 族用驱动原样渲染（native
                 // go-sql-driver 无 parseTime 时返回原样字符串）；postgres 族
-                // （lib/pq 系 native 返回 time.Time）与 oracle 族保持
-                // getObject→LocalDateTime→datetime tag→Go time.Time，两侧
-                // CSV 均落 exporter 的紧凑 datetime 格式。
+                // （lib/pq 系 native 返回 time.Time）与 oracle 族统一取
+                // java.sql.Timestamp，由 ValueCodec 编成 15B DATETIME（含纳秒）。
+                if ("mysql".equals(family)) {
+                    return rs.getString(i);
+                }
+                return rs.getTimestamp(i);
+            case Types.TIME:
                 if ("mysql".equals(family)) {
                     return rs.getString(i);
                 }

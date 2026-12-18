@@ -84,6 +84,34 @@ func TestDatetimeZoneRoundTrip(t *testing.T) {
 	}
 }
 
+// TestDatetimeNanosRoundTrip verifies the 15-byte DATETIME layout keeps both
+// milliseconds and the full sub-second nanosecond field. epochMillis already
+// contains the millisecond part, so decodeValue must only add nanos%1e6.
+func TestDatetimeNanosRoundTrip(t *testing.T) {
+	v := time.Date(2024, 1, 2, 3, 4, 5, 123456789, time.FixedZone("X", 19800))
+	b := encodeValue(nil, v)
+	if len(b) != 15 {
+		t.Fatalf("encoded len = %d, want 15", len(b))
+	}
+	got, n, err := decodeValue(b)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if n != 15 {
+		t.Fatalf("decode consumed %d, want 15", n)
+	}
+	gt, ok := got.(time.Time)
+	if !ok {
+		t.Fatalf("got %T, want time.Time", got)
+	}
+	if !gt.Equal(v) {
+		t.Fatalf("roundtrip mismatch: got %v want %v", gt, v)
+	}
+	if gt.Nanosecond() != 123456789 {
+		t.Fatalf("nanos = %d, want 123456789", gt.Nanosecond())
+	}
+}
+
 // TestReadFrameZeroLength verifies readFrame rejects a zero-length frame
 // instead of panicking on buf[0].
 func TestReadFrameZeroLength(t *testing.T) {
