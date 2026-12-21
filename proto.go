@@ -185,7 +185,9 @@ func decodeValue(b []byte) (any, int, error) {
 		ms := int64(binary.LittleEndian.Uint64(b[1:]))
 		minutes := int16(binary.LittleEndian.Uint16(b[9:11]))
 		nanos := int32(binary.LittleEndian.Uint32(b[11:15]))
-		t := time.Unix(0, ms*int64(time.Millisecond)+int64(nanos%1_000_000)*int64(time.Nanosecond))
+		// 毫秒与亚毫秒分开加：ms*1e6 以纳秒计，int64 只装得下 2262 年之前
+		// 的时间，之后的值回绕成别的日期（9999-12-31 读出来是 1816-03-29）。
+		t := time.UnixMilli(ms).Add(time.Duration(nanos%1_000_000) * time.Nanosecond)
 		if minutes == 0 {
 			return t.UTC(), 15, nil
 		}

@@ -112,6 +112,32 @@ func TestDatetimeNanosRoundTrip(t *testing.T) {
 	}
 }
 
+// TestDatetimeDecodeBeyondNanosRange verifies a DATETIME past the nanosecond
+// range of int64 (2262-04-11) decodes to its own instant: ms*1e6 used to wrap
+// around, and 9999-12-31 — a common "never expires" sentinel — came back
+// as 1816-03-29.
+func TestDatetimeDecodeBeyondNanosRange(t *testing.T) {
+	zone := time.FixedZone("X", 8*3600)
+	for _, v := range []time.Time{
+		time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC),
+		time.Date(9999, 12, 31, 23, 59, 59, 999999000, zone),
+		time.Date(3000, 1, 1, 0, 0, 0, 123456000, zone),
+		time.Date(1901, 12, 13, 20, 45, 51, 999999000, zone),
+	} {
+		got, _, err := decodeValue(encodeValue(nil, v))
+		if err != nil {
+			t.Fatalf("decode %v: %v", v, err)
+		}
+		gt, ok := got.(time.Time)
+		if !ok {
+			t.Fatalf("got %T, want time.Time", got)
+		}
+		if !gt.Equal(v) || gt.Format("2006-01-02 15:04:05.999999") != v.Format("2006-01-02 15:04:05.999999") {
+			t.Fatalf("decode %v -> %v", v, gt)
+		}
+	}
+}
+
 // TestReadFrameZeroLength verifies readFrame rejects a zero-length frame
 // instead of panicking on buf[0].
 func TestReadFrameZeroLength(t *testing.T) {
